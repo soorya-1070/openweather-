@@ -1,32 +1,130 @@
-const apiKey = "ceb32e521efc63adada873b0fdabaaf4";
-const city = "chennai";
+// OpenWeatherMap API
+const API_KEY = "";
+const API_URL = "https://api.openweathermap.org/data/2.5/weather";
 
-const cityElement = document.getElementById("city");
-const tempElement = document.getElementById("temperature");
-const descElement = document.getElementById("description");
-const iconElement = document.getElementById("icon");
+// Wait until DOM loads
+document.addEventListener("DOMContentLoaded", function () {
 
-const apiURL = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+const searchBtn = document.getElementById("search-btn");
+const cityInput = document.getElementById("city-input");
+const weatherDisplay = document.getElementById("weather-display");
 
-axios.get(apiURL)
-  .then(function(response) {
+// Fetch weather
+async function getWeather(city){
 
-    const data = response.data;
+showLoading();
 
-    const cityName = data.name;
-    const temperature = data.main.temp;
-    const description = data.weather[0].description;
-    const iconCode = data.weather[0].icon;
+const url = `${API_URL}?q=${city}&appid=${API_KEY}&units=metric`;
 
-    cityElement.textContent = cityName;
-    tempElement.textContent = `Temperature: ${temperature}°C;`
-    descElement.textContent = `Condition: ${description};`
-    iconElement.src = `https://openweathermap.org/img/wn/${iconCode}@2x.png`;
+try{
 
-  })
-  .catch(function(error) {
+const response = await axios.get(url);
 
-    console.error("Error fetching weather:", error);
-    cityElement.textContent = "Unable to fetch weather data.";
+displayWeather(response.data);
 
-  });
+}
+
+catch(error){
+
+console.error("Error:", error);
+
+if(error.response && error.response.status === 404){
+
+showError("❌ City not found. Check spelling.");
+
+}else{
+
+showError("⚠️ Failed to fetch weather data.");
+
+}
+
+}
+
+}
+
+// Display weather
+function displayWeather(data){
+
+const cityName = data.name;
+const temperature = Math.round(data.main.temp);
+const description = data.weather[0].description;
+const icon = data.weather[0].icon;
+
+const iconUrl = `https://openweathermap.org/img/wn/${icon}@2x.png`;
+
+weatherDisplay.innerHTML = `
+
+<div class="weather-info">
+
+<h2 class="city-name">${cityName}</h2>
+
+<img src="${iconUrl}" class="weather-icon">
+
+<div class="temperature">${temperature}°C</div>
+
+<p class="description">${description}</p>
+
+</div>
+
+`;
+
+}
+
+// Loading spinner
+function showLoading(){
+
+weatherDisplay.innerHTML = `
+
+<div class="loading-container">
+
+<div class="spinner"></div>
+
+<p>Loading weather...</p>
+
+</div>
+
+`;
+
+}
+
+// Error message
+function showError(message){
+
+weatherDisplay.innerHTML = `
+
+<div class="error-message">
+
+<p>${message}</p>
+
+</div>
+
+`;
+
+}
+
+// Button click event
+searchBtn.addEventListener("click", function(){
+
+const city = cityInput.value.trim();
+
+if(!city){
+showError("⚠️ Please enter a city name.");
+return;
+}
+
+getWeather(city);
+
+cityInput.value = "";
+
+});
+
+// Enter key search
+cityInput.addEventListener("keypress", function(event){
+
+if(event.key === "Enter"){
+searchBtn.click();
+}
+
+});
+
+});
