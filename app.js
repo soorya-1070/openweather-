@@ -1,130 +1,190 @@
-// OpenWeatherMap API
-const API_KEY = "";
-const API_URL = "https://api.openweathermap.org/data/2.5/weather";
+function WeatherApp(apiKey){
 
-// Wait until DOM loads
-document.addEventListener("DOMContentLoaded", function () {
+this.apiKey = apiKey;
 
-const searchBtn = document.getElementById("search-btn");
-const cityInput = document.getElementById("city-input");
-const weatherDisplay = document.getElementById("weather-display");
+this.apiUrl = "https://api.openweathermap.org/data/2.5/weather";
+this.forecastUrl = "https://api.openweathermap.org/data/2.5/forecast";
 
-// Fetch weather
-async function getWeather(city){
+this.searchBtn = document.getElementById("search-btn");
+this.cityInput = document.getElementById("city-input");
+this.weatherDisplay = document.getElementById("weather-display");
 
-showLoading();
-
-const url = `${API_URL}?q=${city}&appid=${API_KEY}&units=metric`;
-
-try{
-
-const response = await axios.get(url);
-
-displayWeather(response.data);
-
+this.init();
 }
 
-catch(error){
+WeatherApp.prototype.init = function(){
 
-console.error("Error:", error);
+this.searchBtn.addEventListener(
+"click",
+this.handleSearch.bind(this)
+);
 
-if(error.response && error.response.status === 404){
-
-showError("❌ City not found. Check spelling.");
-
-}else{
-
-showError("⚠️ Failed to fetch weather data.");
-
+this.cityInput.addEventListener("keypress",(e)=>{
+if(e.key==="Enter"){
+this.handleSearch();
 }
+});
 
-}
+this.showWelcome();
+};
 
-}
+WeatherApp.prototype.showWelcome = function(){
 
-// Display weather
-function displayWeather(data){
+this.weatherDisplay.innerHTML=
+"<p>Enter a city to check weather</p>";
 
-const cityName = data.name;
-const temperature = Math.round(data.main.temp);
-const description = data.weather[0].description;
-const icon = data.weather[0].icon;
+};
 
-const iconUrl = `https://openweathermap.org/img/wn/${icon}@2x.png`;
+WeatherApp.prototype.handleSearch = function(){
 
-weatherDisplay.innerHTML = `
-
-<div class="weather-info">
-
-<h2 class="city-name">${cityName}</h2>
-
-<img src="${iconUrl}" class="weather-icon">
-
-<div class="temperature">${temperature}°C</div>
-
-<p class="description">${description}</p>
-
-</div>
-
-`;
-
-}
-
-// Loading spinner
-function showLoading(){
-
-weatherDisplay.innerHTML = `
-
-<div class="loading-container">
-
-<div class="spinner"></div>
-
-<p>Loading weather...</p>
-
-</div>
-
-`;
-
-}
-
-// Error message
-function showError(message){
-
-weatherDisplay.innerHTML = `
-
-<div class="error-message">
-
-<p>${message}</p>
-
-</div>
-
-`;
-
-}
-
-// Button click event
-searchBtn.addEventListener("click", function(){
-
-const city = cityInput.value.trim();
+const city=this.cityInput.value.trim();
 
 if(!city){
-showError("⚠️ Please enter a city name.");
+this.showError("Please enter a city");
 return;
 }
 
-getWeather(city);
+this.getWeather(city);
+};
 
-cityInput.value = "";
+WeatherApp.prototype.showLoading=function(){
 
-});
+this.weatherDisplay.innerHTML=
+"<div class='loading'>Loading...</div>";
 
-// Enter key search
-cityInput.addEventListener("keypress", function(event){
+};
 
-if(event.key === "Enter"){
-searchBtn.click();
+WeatherApp.prototype.showError=function(message){
+
+this.weatherDisplay.innerHTML=
+"<div class='error'>"+message+"</div>";
+
+};
+
+WeatherApp.prototype.getForecast = async function(city){
+
+const url=
+`${this.forecastUrl}?q=${city}&appid=${this.apiKey}&units=metric`;
+
+const response=await axios.get(url);
+
+return response.data;
+
+};
+
+WeatherApp.prototype.getWeather = async function(city){
+
+this.showLoading();
+
+try{
+
+const currentURL=
+`${this.apiUrl}?q=${city}&appid=${this.apiKey}&units=metric`;
+
+const [weather,forecast]=await Promise.all([
+axios.get(currentURL),
+this.getForecast(city)
+]);
+
+this.displayWeather(weather.data);
+
+this.displayForecast(forecast);
+
+}catch(error){
+
+this.showError("City not found");
+
 }
 
+};
+
+WeatherApp.prototype.displayWeather=function(data){
+
+const icon=data.weather[0].icon;
+
+const iconUrl=
+`https://openweathermap.org/img/wn/${icon}@2x.png`;
+
+const html=`
+
+<div class="weather-info">
+
+<h2>${data.name}</h2>
+
+<img src="${iconUrl}">
+
+<h1>${Math.round(data.main.temp)}°C</h1>
+
+<p>${data.weather[0].description}</p>
+
+</div>
+
+`;
+
+this.weatherDisplay.innerHTML=html;
+
+};
+
+WeatherApp.prototype.processForecastData=function(data){
+
+const filtered=data.list.filter(item=>{
+return item.dt_txt.includes("12:00:00");
 });
 
-});
+return filtered.slice(0,5);
+};
+
+WeatherApp.prototype.displayForecast=function(data){
+
+const days=this.processForecastData(data);
+
+const cards=days.map(day=>{
+
+const date=new Date(day.dt*1000);
+
+const name=date.toLocaleDateString("en-US",{weekday:"short"});
+
+const icon=day.weather[0].icon;
+
+const iconUrl=
+`https://openweathermap.org/img/wn/${icon}@2x.png`;
+
+return`
+
+<div class="forecast-card">
+
+<h4>${name}</h4>
+
+<img src="${iconUrl}">
+
+<p>${Math.round(day.main.temp)}°C</p>
+
+<p>${day.weather[0].description}</p>
+
+</div>
+
+`;
+
+}).join("");
+
+const section=`
+
+<div class="forecast-section">
+
+<h3>5-Day Forecast</h3>
+
+<div class="forecast-container">
+
+${cards}
+
+</div>
+
+</div>
+
+`;
+
+this.weatherDisplay.innerHTML+=section;
+
+};
+
+const app=new WeatherApp("ceb32e521efc63adada873b0fdabaaf4");
